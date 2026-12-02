@@ -39,7 +39,10 @@
     "policy-loan-limit-repay-unpaid-interest": "보험계약대출",
     "mri-silson-noncovered-rider-claim-documents": "MRI 실비",
     "dental-insurance-waiting-period-90day-reduction": "치아보험 면책기간",
-    "driver-insurance-lawyer-fee-indictment-condition": "운전자보험 변호사선임비용"
+    "driver-insurance-lawyer-fee-indictment-condition": "운전자보험 변호사선임비용",
+    "pension-savings-withdrawal-unavoidable-reason-tax": "연금저축 중도인출",
+    "child-insurance-maturity-refund-claim-extension": "어린이보험 만기",
+    "cancer-diagnosis-benefit-timing-period-duplicate": "암보험 진단비"
   },
   "plan": [
     {"no": 1, "keyword": "건강검진 재검 고지", "title": "건강검진 재검 고지, 재검 결과가 정상이면 보험 가입 때 알려야 하나요"},

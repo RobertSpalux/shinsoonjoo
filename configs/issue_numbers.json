@@ -47,5 +47,8 @@
   "policy-loan-limit-repay-unpaid-interest": 50,
   "mri-silson-noncovered-rider-claim-documents": 51,
   "dental-insurance-waiting-period-90day-reduction": 52,
-  "driver-insurance-lawyer-fee-indictment-condition": 53
+  "driver-insurance-lawyer-fee-indictment-condition": 53,
+  "pension-savings-withdrawal-unavoidable-reason-tax": 54,
+  "child-insurance-maturity-refund-claim-extension": 55,
+  "cancer-diagnosis-benefit-timing-period-duplicate": 56
 }

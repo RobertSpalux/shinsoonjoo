@@ -783,6 +783,58 @@
       "title_verified_at": "2026-11-29",
       "title_verified_by": "금감원 분쟁조정 사례 게시판 제목 그대로(등록일 2026-01-09). 첨부는 hwp 뿐이고 2026-11-29 첨부 내려받기가 막혀 화면 본문을 크롬으로 인쇄했다",
       "note": "GFS51 53호 근거. 영업 목적 운전 중 사고 면책(등록 용도가 아니라 목적·영속성·반복성으로 판단) · 유상운송 위험담보 특약 안내"
+    },
+    {
+      "key": "fss-case-rider-premium-maturity-2026",
+      "org": "금융감독원",
+      "prefix": "",
+      "title": "이미 납입한 특약보험료를 만기보험금으로 지급받지 못한 사례",
+      "published": "2026.1.9",
+      "source_url": "https://www.fss.or.kr/fss/job/fncCnflCase/view.do?caseSlno=131&menuNo=200516",
+      "original_filename": "(금융감독원 분쟁조정 사례 화면 인쇄)",
+      "evidence_file": "금융감독원, 이미 납입한 특약보험료를 만기보험금으로 지급받지 못한 사례, 2026, 2026.1.9.pdf",
+      "title_verified_at": "2026-12-02",
+      "title_verified_by": "금감원 분쟁조정 사례 게시판 제목 그대로(등록일 2026-01-09). 첨부는 hwp 뿐이라 화면 본문을 크롬으로 인쇄했다",
+      "note": "GFS54 55호(어린이보험 만기) 근거. 주계약 약관의 「이미 납입한 보험료 전액 만기보험금」은 특약에 적용되지 않음 · 특약 약관에 만기보험금 조항이 있는지 확인"
+    },
+    {
+      "key": "fss-case-kcd-borderline-tumor-2026",
+      "org": "금융감독원",
+      "prefix": "",
+      "title": "보험가입 이후 한국표준질병･사인분류(KCD) 개정으로 질병의 분류기준이 변경되었으나 가입 당시 한국표준질병･사인분류에 따라 보험금을 지급받은 사례",
+      "published": "2026.1.9",
+      "source_url": "https://www.fss.or.kr/fss/job/fncCnflCase/view.do?caseSlno=135&menuNo=200516",
+      "original_filename": "(금융감독원 분쟁조정 사례 화면 인쇄)",
+      "evidence_file": "금융감독원, 보험가입 이후 한국표준질병･사인분류(KCD) 개정으로 질병의 분류기준이 변경되었으나 가입 당시 한국표준질병･사인분류에 따라 보험금을 지급받은 사례, 2026, 2026.1.9.pdf",
+      "title_verified_at": "2026-12-02",
+      "title_verified_by": "금감원 분쟁조정 사례 게시판 제목 그대로(등록일 2026-01-09, 가운뎃점은 게시판 표기 「･」). 첨부는 hwp 뿐이라 화면 본문을 크롬으로 인쇄했다",
+      "note": "GFS54 56호(암보험 진단비) 근거. 경계성종양 정의가 가입 당시 KCD(제5차)를 지정 · 판단시점 별도 조항 없으면 가입 당시 기준 · 진단시점 KCD를 쓰는 약관도 있음"
+    },
+    {
+      "key": "fss-case-group-insurance-retire-cancer-2026",
+      "org": "금융감독원",
+      "prefix": "",
+      "title": "단체보험 피보험자가 해당 단체에서 퇴직한 이후 진단받은 암에 대해서 진단보험금을 받지 못한 사례",
+      "published": "2026.1.9",
+      "source_url": "https://www.fss.or.kr/fss/job/fncCnflCase/view.do?caseSlno=136&menuNo=200516",
+      "original_filename": "(금융감독원 분쟁조정 사례 화면 인쇄)",
+      "evidence_file": "금융감독원, 단체보험 피보험자가 해당 단체에서 퇴직한 이후 진단받은 암에 대해서 진단보험금을 받지 못한 사례, 2026, 2026.1.9.pdf",
+      "title_verified_at": "2026-12-02",
+      "title_verified_by": "금감원 분쟁조정 사례 게시판 제목 그대로(등록일 2026-01-09). 첨부는 hwp 뿐이라 화면 본문을 크롬으로 인쇄했다",
+      "note": "GFS54 56호 근거. 퇴직으로 단체 탈퇴 시 피보험자 계약 해지 · 퇴직 뒤 진단확정은 지급 대상 아님 · 퇴직 시 보장공백 유의"
+    },
+    {
+      "key": "fss-case-cancer-diagnosis-period-2025",
+      "org": "금융감독원",
+      "prefix": "",
+      "title": "암 진단 시점이 보장 대상 기간에 해당하지 않아 보험금을 지급받지 못한 사례",
+      "published": "2025.6.25",
+      "source_url": "https://www.fss.or.kr/fss/job/fncCnflCase/view.do?caseSlno=113&menuNo=200516",
+      "original_filename": "(금융감독원 분쟁조정 사례 화면 인쇄)",
+      "evidence_file": "금융감독원, 암 진단 시점이 보장 대상 기간에 해당하지 않아 보험금을 지급받지 못한 사례, 2025, 2025.6.25.pdf",
+      "title_verified_at": "2026-12-02",
+      "title_verified_by": "금감원 분쟁조정 사례 게시판 제목 그대로(등록일 2025-06-25). 첨부는 hwp 뿐이라 화면 본문을 크롬으로 인쇄했다",
+      "note": "GFS54 56호 근거. 연금보험 암진단 특약 — 전체 보험기간을 55세 기준 제1·제2보험기간으로 나누고 제1보험기간 중 최초 진단확정만 지급 · 가입설계서에도 보장기간 기재. ⚠️ 2027.6.25 이후 발표 2년 경과"
     }
   ]
 }
