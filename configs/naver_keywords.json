@@ -42,7 +42,10 @@
     "driver-insurance-lawyer-fee-indictment-condition": "운전자보험 변호사선임비용",
     "pension-savings-withdrawal-unavoidable-reason-tax": "연금저축 중도인출",
     "child-insurance-maturity-refund-claim-extension": "어린이보험 만기",
-    "cancer-diagnosis-benefit-timing-period-duplicate": "암보험 진단비"
+    "cancer-diagnosis-benefit-timing-period-duplicate": "암보험 진단비",
+    "targeted-anticancer-silson-generation-claim": "표적항암 실비",
+    "premium-deferral-birth-childcare-flood-period": "보험료 납입유예",
+    "whole-life-reduced-paid-up-check-coverage-cut": "종신보험 감액완납"
   },
   "plan": [
     {"no": 1, "keyword": "건강검진 재검 고지", "title": "건강검진 재검 고지, 재검 결과가 정상이면 보험 가입 때 알려야 하나요"},

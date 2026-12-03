@@ -50,5 +50,8 @@
   "driver-insurance-lawyer-fee-indictment-condition": 53,
   "pension-savings-withdrawal-unavoidable-reason-tax": 54,
   "child-insurance-maturity-refund-claim-extension": 55,
-  "cancer-diagnosis-benefit-timing-period-duplicate": 56
+  "cancer-diagnosis-benefit-timing-period-duplicate": 56,
+  "targeted-anticancer-silson-generation-claim": 57,
+  "premium-deferral-birth-childcare-flood-period": 58,
+  "whole-life-reduced-paid-up-check-coverage-cut": 59
 }
