@@ -98,6 +98,62 @@ class Bits(unittest.TestCase):
         self.assertEqual(r, {"naver_blog_rank": 2, "naver_blog_n": 2, "naver_post_matched": True,
                              "naver_integ_blog": True, "naver_integ_main": False})
 
+    def test_mobile_links_parsed(self):
+        h = '<a href="https://m.blog.naver.com/a/1111111">x</a><a href="https://blog.naver.com/b/2222222">y</a>'
+        self.assertEqual(c.blog_posts(h), [("a", "1111111"), ("b", "2222222")])
+
+    def test_blog_tab_403_falls_back_to_mobile(self):
+        import requests
+        urls = []
+
+        def get(u):
+            urls.append(u)
+            if u.startswith(c.NAVER_BLOG_PC):
+                resp = requests.Response()
+                resp.status_code = 403
+                raise requests.HTTPError("403", response=resp)
+            return '<a href="https://m.blog.naver.com/insightlab-daily/2222222">x</a>'
+        self.assertEqual(c.blog_tab("실비", get=get, sleep=lambda s: None), [(c.OURS, "2222222")])
+        self.assertTrue(urls[1].startswith(c.NAVER_BLOG_M))
+
+    def test_blog_tab_zero_posts_raises(self):
+        """IX2 — 구조가 바뀌어 글 0개면 「30위 밖」으로 조용히 찍지 않는다."""
+        with self.assertRaises(RuntimeError):
+            c.blog_tab("실비", get=lambda u: "<html>no posts</html>", sleep=lambda s: None)
+
+    def test_title_search_marks_missing(self):
+        """IX2 — 12/5 실측: 「종신보험 해지 환급금」 1위(10/19) → 밖, 제목 그대로 검색해도 우리 글 없음."""
+        others = blog_html(("a", "1111111"), ("b", "3333333"))
+        pages = iter([others, others, "<div></div>"])
+        r = c.naver_measure("종신보험 해지 환급금", "2222222", get=lambda u: next(pages), sleep=lambda s: None,
+                            title="종신보험 해지 환급금 왜 적나요 해지 전에 남은 선택지는")
+        self.assertIsNone(r["naver_blog_rank"])
+        self.assertIs(r["naver_title_found"], False)
+        self.assertEqual(c.verdicts({**r, "naver_measured": True}), [c.V_MISSING])
+
+    def test_title_search_found_is_refresh(self):
+        others = blog_html(("a", "1111111"))
+        mine = blog_html((c.OURS, "2222222"))
+        pages = iter([others, mine, "<div></div>"])
+        r = c.naver_measure("키워드", "2222222", get=lambda u: next(pages), sleep=lambda s: None, title="제목 전체")
+        self.assertIs(r["naver_title_found"], True)
+        self.assertEqual(c.verdicts({**r, "naver_measured": True}), [c.V_REFRESH])
+
+    def test_title_search_failure_keeps_rank(self):
+        def get(u):
+            if "%EC%A0%9C%EB%AA%A9" in u and "ssc=" in u:    # 「제목…」 검색만 실패
+                raise RuntimeError("boom")
+            return blog_html(("a", "1111111"))
+        r = c.naver_measure("키워드", "2222222", get=get, sleep=lambda s: None, title="제목 전체")
+        self.assertNotIn("naver_title_found", r)
+        self.assertEqual(c.verdicts({**r, "naver_measured": True}), [c.V_REFRESH])
+
+    def test_ranked_skips_title_search(self):
+        pages = iter([blog_html((c.OURS, "2222222")), "<div></div>"])
+        r = c.naver_measure("키워드", "2222222", get=lambda u: next(pages), sleep=lambda s: None, title="제목 전체")
+        self.assertEqual(r["naver_blog_rank"], 1)
+        self.assertNotIn("naver_title_found", r)
+
     def test_compose(self):
         rows = [{"slug": "a", "keyword": "일배책 누수", "naver_measured": True, "naver_blog_rank": 6, "naver_integ_blog": False,
                  "gsc_impressions": 11, "gsc_clicks": 0, "ga_sessions": 4, "conv_events": {"kakao_click": 1},

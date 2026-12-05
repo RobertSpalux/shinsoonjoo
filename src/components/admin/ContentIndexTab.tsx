@@ -9,6 +9,7 @@ import { convTotal, pivot, rankArrow, type IndexRow } from "@/lib/content-index"
  */
 
 const VERDICT_BADGE: Record<string, string> = {
+  "검색 누락": "border-slate-400 bg-slate-100 text-slate-800",
   "갱신 대상": "border-red-300 bg-red-50 text-red-700",
   "보강 대상": "border-amber-300 bg-amber-50 text-amber-700",
   "제목·설명 개선 대상": "border-sky-300 bg-sky-50 text-sky-700",
