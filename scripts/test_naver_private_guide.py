@@ -130,8 +130,9 @@ class Steps(unittest.TestCase):
         self.assertFalse(hasattr(g, "append_banner"))
         h = g.one_page_html("7호", "slug", "제목", self.s, 3, "보험 리모델링")
         self.assertNotIn("카톡", h)
-        self.assertIn("분류: 보험 리모델링", h)
-        self.assertNotIn("분류:", g.one_page_html("7호", "slug", "제목", self.s, 3))
+        self.assertIn("카테고리: 보험 리모델링", h)
+        self.assertNotIn("분류", h)
+        self.assertNotIn("카테고리:", g.one_page_html("7호", "slug", "제목", self.s, 3))
 
     def test_robert_todo_and_proof_png_step(self):
         """SUP3m — 10/25 반송 「비공개 상태임이 확인되도록 캡처」 → 글 상단 캡처 png 가 할 일 ④."""
@@ -148,19 +149,59 @@ class Steps(unittest.TestCase):
         self.assertIn('f"{ROBERT_TODO}\\n"', src, "텔레그램 캡션에도 싣는다")
 
     def test_card_text_only_robert_card(self):
-        """NP1 — txt 는 제목 상자 · 분류 상자 · 할 일 3줄뿐. 본문·필수안내·긴 안내 없음."""
+        """NP1 — txt 는 제목 상자 · 카테고리 상자 · 할 일 3줄뿐. 본문·필수안내·긴 안내 없음."""
         t = g.card_text("33호", "some-slug", "연금보험 수익자", "연금·노후·세테크", 5, True, "연금보험")
         self.assertEqual(t.split("\n")[0], "[네이버 심의용 비공개 게시] 33호 · some-slug")   # tidy 머리줄
         self.assertEqual(t.count("연금보험 수익자"), 1)
         self.assertIn("  연금·노후·세테크", t)
-        self.assertIn("분류", t.split("할 일:")[0])
+        self.assertIn("카테고리", t.split("할 일:")[0])
+        self.assertNotIn("분류", t)
         todo = [l for l in t.split("할 일:")[1].split("\n") if l.strip()]
         self.assertEqual(len(todo), 3)
+        self.assertIn("카테고리 = 「연금·노후·세테크」 · 공개 = 비공개", todo[0])
         self.assertIn("33호.pdf", t)
         self.assertIn("33호_상단.png", t)
         for bad in ("필수안내", "심의필", "본문(조립본", "서식 규격"):
             self.assertNotIn(bad, t)
         self.assertLess(len(t), 1200)
+
+    def _assert_category_card(self, category):
+        t = g.card_text("55호", "some-slug", "제목", category, 5, True, "제목")
+        lines = t.split("\n")
+        i = lines.index("■ 네이버 블로그 카테고리 — 글쓰기 화면 「카테고리」 칸에서 이것 하나를 고른다")
+        self.assertEqual(lines[i + 2], f"  {category}")
+        self.assertIn(f"  1. 카테고리 = 「{category}」 · 공개 = 비공개", t)
+        self.assertNotIn(g.CATEGORY_WARN, t)
+        self.assertNotIn("분류", t)
+
+    def test_card_category_remodeling(self):
+        self._assert_category_card("보험 리모델링")
+
+    def test_card_category_saving(self):
+        self._assert_category_card("보험료 절약·꿀팁")
+
+    def test_card_category_claim(self):
+        self._assert_category_card("보험금 청구·보상")
+
+    def test_card_category_silson(self):
+        self._assert_category_card("실손·보장성 가이드")
+
+    def test_card_category_pension(self):
+        self._assert_category_card("연금·노후·세테크")
+
+    def test_card_category_unsure_warns_on_top(self):
+        t = g.card_text("55호", "some-slug", "제목", g.CATEGORY_UNSURE, 5, True, "제목")
+        lines = t.split("\n")
+        self.assertEqual(lines[0], "[네이버 심의용 비공개 게시] 55호 · some-slug")   # tidy 머리줄은 첫 줄 그대로
+        self.assertEqual(lines[2], "🔴 카테고리 확인 필요 — 관제탑에 물어보세요")
+        self.assertLess(t.index(g.CATEGORY_WARN), t.index(g.TITLE_BOX))
+
+    def test_caption_category_label(self):
+        res = {"title": "연금보험 수익자", "slug": "some-slug", "category": "보험 리모델링", "txt": "a.txt",
+               "images": [], "issue": "33호"}
+        cap, _ = g.build_caption(res)
+        self.assertIn("\n카테고리: 보험 리모델링\n", cap)
+        self.assertNotIn("분류", cap)
 
     def test_inner_dir_and_existing_outputs(self):
         import tempfile
