@@ -8,7 +8,7 @@
 
 산출물 — Downloads\\PAMS접수\\_네이버비공개\\  (🔴 PAMS접수 바로 아래에 두지 않는다 — pams_auto 가 거기 png/pdf 를
     네이버 캡처로 짝지어 키트를 만든다. 사진·안내 png 가 캡처로 오인된다.)
-    MMDD_N호_네이버비공개.txt      — 로버트용 카드: 제목 상자 · 분류 상자 · 할 일 3줄(본문 없음)
+    MMDD_N호_네이버비공개.txt      — 로버트용 카드: 제목 상자 · 카테고리 상자 · 할 일 3줄(본문 없음)
     MMDD_N호_네이버비공개.html     — 본문(configs/naver-format.json 규격 · 어드민 [게시용 복사]와 같은 변환)
     MMDD_N호_네이버비공개_이미지N  — 네이버 사진(assets/naver/<slug>/, 게시 순서)
     _내부\\MMDD_N호_네이버비공개_본문.txt · _안내.png — 조립본·텔레그램용 한 장(로버트는 열지 않는다)
@@ -64,6 +64,7 @@ def keyword_of(title):
 # 블로그 분류 5개(SUP3, 로버트 10/25 「글 작성하면 분류도 알아서」). 규칙: 고지의무·가입 전 확인=실손·보장성 가이드 ·
 #   기존 계약 손보기=보험 리모델링 · 청구·지급=보험금 청구·보상 · 연금·노후·세금=연금·노후·세테크 · 보험료 절감=보험료 절약·꿀팁
 CATEGORY_UNSURE = "확인 필요"
+CATEGORY_WARN = "🔴 카테고리 확인 필요 — 관제탑에 물어보세요"
 CATEGORY_WORDS = {
     "실손·보장성 가이드": ["고지", "알릴", "부담보", "가입 전", "가입전", "실손", "실비", "간편", "유병자", "인수", "면책"],
     "보험 리모델링": ["리모델링", "기존 계약", "기존계약", "재설계", "합산", "중복", "보장 점검", "해지"],
@@ -145,17 +146,21 @@ def steps(issue, title, n_images, base):
 
 def category_box(category):
     bar = "━" * 40
-    return ["■ 네이버 블로그 분류 — 글쓰기 화면의 분류 칸에서 이것 하나를 고른다", bar, f"  {category}", bar]
+    return ["■ 네이버 블로그 카테고리 — 글쓰기 화면 「카테고리」 칸에서 이것 하나를 고른다", bar, f"  {category}", bar]
 
 
 def card_text(issue, slug, title, category, n_images, naver_only, keyword):
-    """로버트용 txt — ①제목 상자 ②분류 상자 ③할 일 3줄뿐(NP1). 본문·필수안내·긴 안내는 넣지 않는다.
-    첫 줄은 pams_folder_tidy 가 slug 를 읽는 머리줄. 순수 함수(테스트 대상)."""
+    """로버트용 txt — ①제목 상자 ②카테고리 상자 ③할 일 3줄뿐(NP1). 본문·필수안내·긴 안내는 넣지 않는다.
+    첫 줄은 pams_folder_tidy 가 slug 를 읽는 머리줄 — 카테고리를 못 정했을 때의 🔴 경고는 그 바로 아래.
+    순수 함수(테스트 대상)."""
     lines = [f"[네이버 심의용 비공개 게시] {issue} · {slug}", ""]
+    if category == CATEGORY_UNSURE:
+        lines += [CATEGORY_WARN, ""]
     lines += title_box(title, naver_only) + [""] + category_box(category) + [""]
     lines += [
         "할 일:",
-        f"  1. 비공개로 발행한다 — 본문은 같은 폴더 .html 을 크롬으로 열어 복사, 사진 {n_images}장은 _이미지N.",
+        f"  1. 카테고리 = 「{category}」 · 공개 = 비공개 로 발행한다 — 본문은 같은 폴더 .html 을 크롬으로 열어 복사, "
+        f"사진 {n_images}장은 _이미지N.",
         f"  2. PDF 로 저장한다 — Downloads\\PAMS접수\\{issue}.pdf",
         f"  3. 글 상단(제목 옆 「· 비공개」가 보이게) 캡처를 Downloads\\PAMS접수\\{issue}_상단.png 로 저장한다.",
     ]
@@ -176,7 +181,7 @@ def one_page_html(issue, slug, title, step_lines, n_images, category=None):
         f"<div style='font-size:26px;font-weight:700;margin-top:6px;line-height:1.4'>{htmllib.escape(title)}</div></div>"
         f"<div style='font-size:19px;font-weight:700;color:#1b3a30;margin:0 0 14px'>{htmllib.escape(ROBERT_TODO)}</div>"
         f"<ol style='font-size:18px;line-height:1.75;padding-left:24px;margin:0'>{li}</ol>"
-        + (f"<div style='margin-top:14px;font-size:18px;font-weight:700;color:#1b3a30'>분류: {htmllib.escape(category)}</div>" if category else "")
+        + (f"<div style='margin-top:14px;font-size:18px;font-weight:700;color:#1b3a30'>카테고리: {htmllib.escape(category)}</div>" if category else "")
         + f"<div style='margin-top:18px;font-size:15px;color:#48423a'>사진 {n_images}장 · {htmllib.escape(format_line())}</div>"
         "</div></body>")
 
@@ -348,7 +353,7 @@ def build_caption(res, revision=None):
     kw = keyword_of(res["title"])
     # 캡션엔 머리말 표기만(제목 전체를 쓰면 「제목 (7호)」를 통째로 복사할 수 있다) — 제목은 사진 속 상자 하나뿐
     cap = (f"[네이버 비공개 게시 요청] {kit.title_label(res['title'], res.get('slug', ''))}\n"
-           f"분류: {res.get('category', CATEGORY_UNSURE)}\n"
+           f"카테고리: {res.get('category', CATEGORY_UNSURE)}\n"
            "제목은 사진 맨 위 「제목 칸에 붙여 넣을 제목」 상자의 것 하나만 쓴다.\n"
            f"파일: Downloads\\PAMS접수\\_네이버비공개\\{os.path.basename(res['txt'])} (+.html · 사진 {len(res['images'])}장)\n"
            f"{ROBERT_TODO}\n"
