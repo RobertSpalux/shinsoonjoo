@@ -8,7 +8,7 @@
 
 산출물 — Downloads\\PAMS접수\\_네이버비공개\\  (🔴 PAMS접수 바로 아래에 두지 않는다 — pams_auto 가 거기 png/pdf 를
     네이버 캡처로 짝지어 키트를 만든다. 사진·안내 png 가 캡처로 오인된다.)
-    MMDD_N호_네이버비공개.txt      — 로버트용 카드: 제목 상자 · 카테고리 상자 · 할 일 3줄(본문 없음)
+    MMDD_N호_네이버비공개.txt      — 로버트용 메모장(NC2): 제목 상자 · 카테고리 상자 · 할 일 1~9 · 사진 · 본문(조립본) · 필수안내
     MMDD_N호_네이버비공개.html     — 본문(configs/naver-format.json 규격 · 어드민 [게시용 복사]와 같은 변환)
     MMDD_N호_네이버비공개_이미지N  — 네이버 사진(assets/naver/<slug>/, 게시 순서)
     _내부\\MMDD_N호_네이버비공개_본문.txt · _안내.png — 조립본·텔레그램용 한 장(로버트는 열지 않는다)
@@ -118,8 +118,8 @@ def check_title(title):
     return t
 
 
-def steps(issue, title, n_images, base):
-    """할 일 순서 — 순수 함수(테스트 대상)."""
+def steps(issue, title, n_images, base, category=None):
+    """할 일 순서 — 순수 함수(테스트 대상). category 를 주면 6번에 「카테고리 = 「X」」를 넣는다(NC2)."""
     keyword = keyword_of(title)
     return [
         "1. 네이버 블로그(insightlab-daily)에서 「글쓰기」를 연다.",
@@ -131,7 +131,7 @@ def steps(issue, title, n_images, base):
         "붙여 넣은 뒤 빠진 사진이 있으면 그 자리에 넣고 남아 있는 자리표시 줄([이미지…])만 지운다 — 앞뒤 문장은 건드리지 않는다."
         if n_images else "4. 사진 없음 — [이미지] 자리표시 줄만 지운다.",
         "5. 필수안내사항의 심의필 줄은 공란(제_____호) 그대로 둔다 — 심의 전이다.",
-        "6. 공개 설정 = 「비공개」 → 발행.",
+        f"6. 카테고리 = 「{category}」 · 공개 설정 = 「비공개」 → 발행." if category else "6. 공개 설정 = 「비공개」 → 발행.",
         "7. 발행된 비공개 글 전체를 캡처한다 — 🔴 「비공개」 표시가 화면에 보이게(2025-07-14 시행 규칙).",
         f"8. 비공개 글을 PDF 로 저장할 때 저장 위치를 Downloads\\PAMS접수\\ 로, 파일 이름에 「{issue}」 또는 글의 핵심어(예: {keyword})를 넣는다"
         f"(예: {issue}.pdf · {keyword}.pdf). 압축은 하지 않는다 — zip 은 자동으로 만들어진다.",
@@ -149,21 +149,23 @@ def category_box(category):
     return ["■ 네이버 블로그 카테고리 — 글쓰기 화면 「카테고리」 칸에서 이것 하나를 고른다", bar, f"  {category}", bar]
 
 
-def card_text(issue, slug, title, category, n_images, naver_only, keyword):
-    """로버트용 txt — ①제목 상자 ②카테고리 상자 ③할 일 3줄뿐(NP1). 본문·필수안내·긴 안내는 넣지 않는다.
-    첫 줄은 pams_folder_tidy 가 slug 를 읽는 머리줄 — 카테고리를 못 정했을 때의 🔴 경고는 그 바로 아래.
+BODY_RULE = "── 본문(조립본 · 심의 제출용) ──"
+
+
+def card_text(issue, slug, title, category, step_lines, images, body_text, naver_only=False):
+    """로버트용 txt — 메모장 형식(NC2, 로버트 12/5 「이렇게 메모장 안에 넣어주면 좋잖아」 · 정본 = scripts/fixtures/
+    nc2_golden_57ho_memo.txt). 머리줄 · 카테고리 · 로버트 할 일 → 제목 상자 → 카테고리 상자 → 할 일 1~9 →
+    서식 규격 · 사진 → 본문(조립본) → 필수안내(조립본 안).
+    첫 줄은 pams_folder_tidy 가 slug 를 읽는 머리줄 — 카테고리를 못 정했을 때의 🔴 경고는 셋째 줄(NC1).
     순수 함수(테스트 대상)."""
-    lines = [f"[네이버 심의용 비공개 게시] {issue} · {slug}", ""]
+    lines = [f"[네이버 심의용 비공개 게시] {issue} · {slug}", f"카테고리: {category}"]
     if category == CATEGORY_UNSURE:
-        lines += [CATEGORY_WARN, ""]
+        lines.append(CATEGORY_WARN)
+    lines += [ROBERT_TODO, ""]
     lines += title_box(title, naver_only) + [""] + category_box(category) + [""]
-    lines += [
-        "할 일:",
-        f"  1. 카테고리 = 「{category}」 · 공개 = 비공개 로 발행한다 — 본문은 같은 폴더 .html 을 크롬으로 열어 복사, "
-        f"사진 {n_images}장은 _이미지N.",
-        f"  2. PDF 로 저장한다 — Downloads\\PAMS접수\\{issue}.pdf",
-        f"  3. 글 상단(제목 옆 「· 비공개」가 보이게) 캡처를 Downloads\\PAMS접수\\{issue}_상단.png 로 저장한다.",
-    ]
+    lines += ["할 일:"] + [f"  {s}" for s in step_lines] + [""]
+    lines += [format_line(), f"사진 {len(images)}장: " + (", ".join(images) or "없음"), ""]
+    lines += [BODY_RULE, (body_text or "").rstrip("\n")]
     return "\n".join(lines) + "\n"
 
 
@@ -332,10 +334,10 @@ def build(env, article, server, out_dir=OUT_DIR, now=None, force=False, allow_no
     open(html_path, "w", encoding="utf-8").write(
         f"<!doctype html><meta charset='utf-8'><title>{htmllib.escape(issue)} 네이버 본문 (제목 아님)</title>"
         f"<body style='max-width:860px;margin:24px auto;padding:0 16px'>\n{rich}</body>")
-    st = steps(issue, title, len(imgs), base)
+    st = steps(issue, title, len(imgs), base, category)
     txt_path = os.path.join(out_dir, base + ".txt")
     open(txt_path, "w", encoding="utf-8", newline="\n").write(
-        card_text(issue, slug, title, category, len(imgs), kit.naver_only(article), keyword_of(title)))
+        card_text(issue, slug, title, category, st, imgs, body["text"], kit.naver_only(article)))
     page_html = os.path.join(inner_dir, base + "_안내.html")
     open(page_html, "w", encoding="utf-8").write(one_page_html(issue, slug, title, st, len(imgs), category))
     png_path = os.path.join(inner_dir, base + "_안내.png")

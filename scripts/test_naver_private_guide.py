@@ -148,29 +148,65 @@ class Steps(unittest.TestCase):
         src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "naver_private_guide.py"), encoding="utf-8").read()
         self.assertIn('f"{ROBERT_TODO}\\n"', src, "텔레그램 캡션에도 싣는다")
 
-    def test_card_text_only_robert_card(self):
-        """NP1 — txt 는 제목 상자 · 카테고리 상자 · 할 일 3줄뿐. 본문·필수안내·긴 안내 없음."""
-        t = g.card_text("33호", "some-slug", "연금보험 수익자", "연금·노후·세테크", 5, True, "연금보험")
-        self.assertEqual(t.split("\n")[0], "[네이버 심의용 비공개 게시] 33호 · some-slug")   # tidy 머리줄
-        self.assertEqual(t.count("연금보험 수익자"), 1)
-        self.assertIn("  연금·노후·세테크", t)
-        self.assertIn("카테고리", t.split("할 일:")[0])
+    GOLDEN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "nc2_golden_57ho_memo.txt")
+    G57 = dict(issue="57호", slug="targeted-anticancer-silson-generation-claim",
+               title="표적항암 실비 1세대도 받나요 세대별 약관과 받는 방법 정리", base="1203_57호_네이버비공개")
+
+    def _card(self, issue, slug, title, category, base, body, n=5):
+        imgs = [f"{base}_이미지{i}.png" for i in range(1, n + 1)]
+        st = g.steps(issue, title, n, base, category)
+        return g.card_text(issue, slug, title, category, st, imgs, body, True)
+
+    def _golden(self):
+        gold = open(self.GOLDEN, encoding="utf-8").read()
+        head, body = gold.split(g.BODY_RULE + "\n", 1)
+        return gold, head, body
+
+    def test_card_golden_57_memo_format(self):
+        """NC2 — 로버트 12/5 「이렇게 메모장 안에 넣어주면 좋잖아」: 57호 입력 → 기준 파일과 본문 앞까지 줄 단위로 같다."""
+        gold, head, body = self._golden()
+        p = self.G57
+        t = self._card(p["issue"], p["slug"], p["title"], "실손·보장성 가이드", p["base"], body)
+        want = (head + g.BODY_RULE).split("\n")
+        got = t.split("\n")[:len(want)]
+        for i, (w, x) in enumerate(zip(want, got)):
+            self.assertEqual(x, w, f"{i + 1}번째 줄이 다르다")
+        self.assertEqual(len(got), len(want))
+        self.assertEqual(t, gold if gold.endswith("\n") else gold + "\n", "본문·필수안내까지 통째로 같다")
+
+    def test_card_memo_layout(self):
+        """머리줄(tidy) · 카테고리 · 로버트 할 일 → 제목 상자 → 카테고리 상자 → 할 일 1~9 → 서식·사진 → 본문 → 필수안내."""
+        t = self._card("33호", "some-slug", "연금보험 수익자", "연금·노후·세테크", "1205_33호_네이버비공개",
+                       "본문 첫 줄.\n\n─────────────\n\n[필수안내사항]\n심의필 제_____호\n")
+        lines = t.split("\n")
+        self.assertEqual(lines[0], "[네이버 심의용 비공개 게시] 33호 · some-slug")   # tidy 머리줄
+        self.assertEqual(lines[1], "카테고리: 연금·노후·세테크")
+        self.assertEqual(lines[2], g.ROBERT_TODO)
+        self.assertEqual(t.count("연금보험 수익자"), 1, "제목은 상자 하나뿐")
         self.assertNotIn("분류", t)
-        todo = [l for l in t.split("할 일:")[1].split("\n") if l.strip()]
-        self.assertEqual(len(todo), 3)
-        self.assertIn("카테고리 = 「연금·노후·세테크」 · 공개 = 비공개", todo[0])
+        order = [g.TITLE_BOX, "■ 네이버 블로그 카테고리", "\n할 일:\n", "\n  1. ", "\n  9. ", "\n서식 규격:",
+                 "\n사진 5장: ", g.BODY_RULE, "본문 첫 줄.", "[필수안내사항]"]
+        idx = [t.index(x) for x in order]
+        self.assertEqual(idx, sorted(idx))
+        nums = [int(l.strip().split(".")[0]) for l in t.split("\n할 일:\n")[1].split("\n서식 규격")[0].split("\n")
+                if l.strip()[:1].isdigit()]
+        self.assertEqual(nums, list(range(1, 10)))
+        self.assertIn("  6. 카테고리 = 「연금·노후·세테크」 · 공개 설정 = 「비공개」 → 발행.", lines)
         self.assertIn("33호.pdf", t)
         self.assertIn("33호_상단.png", t)
-        for bad in ("필수안내", "심의필", "본문(조립본", "서식 규격"):
-            self.assertNotIn(bad, t)
-        self.assertLess(len(t), 1200)
+        self.assertTrue(t.endswith("심의필 제_____호\n"))
+
+    def test_card_no_images(self):
+        t = self._card("33호", "s", "제목", "보험 리모델링", "b", "본문", n=0)
+        self.assertIn("\n사진 0장: 없음\n", t)
 
     def _assert_category_card(self, category):
-        t = g.card_text("55호", "some-slug", "제목", category, 5, True, "제목")
+        t = self._card("55호", "some-slug", "제목", category, "b", "본문")
         lines = t.split("\n")
+        self.assertEqual(lines[1], f"카테고리: {category}")
         i = lines.index("■ 네이버 블로그 카테고리 — 글쓰기 화면 「카테고리」 칸에서 이것 하나를 고른다")
         self.assertEqual(lines[i + 2], f"  {category}")
-        self.assertIn(f"  1. 카테고리 = 「{category}」 · 공개 = 비공개", t)
+        self.assertIn(f"  6. 카테고리 = 「{category}」 · 공개 설정 = 「비공개」 → 발행.", lines)
         self.assertNotIn(g.CATEGORY_WARN, t)
         self.assertNotIn("분류", t)
 
@@ -190,7 +226,7 @@ class Steps(unittest.TestCase):
         self._assert_category_card("연금·노후·세테크")
 
     def test_card_category_unsure_warns_on_top(self):
-        t = g.card_text("55호", "some-slug", "제목", g.CATEGORY_UNSURE, 5, True, "제목")
+        t = self._card("55호", "some-slug", "제목", g.CATEGORY_UNSURE, "b", "본문")
         lines = t.split("\n")
         self.assertEqual(lines[0], "[네이버 심의용 비공개 게시] 55호 · some-slug")   # tidy 머리줄은 첫 줄 그대로
         self.assertEqual(lines[2], "🔴 카테고리 확인 필요 — 관제탑에 물어보세요")
