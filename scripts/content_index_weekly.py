@@ -28,6 +28,7 @@
      — 전환은 「그 글로 들어온 세션에서 일어난 수」(landingPage × eventName).
 
 판정(표·텔레그램에 표시):
+  네이버 블로그탭 30위 밖인데 제목 그대로 검색해도 없음 = 「검색 누락」(IX2 — 고쳐 쓸 문제가 아니라 노출 문제) ·
   네이버 블로그탭 30위 밖 = 「갱신 대상」 · 4~15위 = 「보강 대상」 · 본진 노출 있는데 클릭 0 = 「제목·설명 개선 대상」.
   판정은 표시만 한다 — 글을 고치는 것은 사람이다(심의 받은 글 본문 수정 = 재심의, CLAUDE.md §6.4).
 
@@ -68,6 +69,13 @@ NAVER_GAP = 1.2
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36",
       "Accept-Language": "ko-KR,ko;q=0.9"}
 V_REFRESH, V_BOOST, V_SNIPPET = "갱신 대상", "보강 대상", "제목·설명 개선 대상"
+# IX2(2026-12-05) — 10/26주부터 순위가 거의 전부 null 이었다. 수집기는 정상(블로그탭 200 · 글 30개)이었고,
+#   우리 글이 **제목 그대로 검색해도** 블로그탭에 없었다(검색 노출 누락). 「30위 밖」과 「검색에 아예 없음」을 가른다.
+V_MISSING = "검색 누락"
+NAVER_BLOG_PC = "https://search.naver.com/search.naver?ssc=tab.blog.all&query="
+NAVER_BLOG_M = "https://m.search.naver.com/search.naver?ssc=tab.m_blog.all&query="
+UA_M = {"User-Agent": "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Mobile Safari/537.36",
+        "Accept-Language": "ko-KR,ko;q=0.9"}
 GA4_SCOPE = ["https://www.googleapis.com/auth/analytics.readonly"]
 GSC_SCOPE = ["https://www.googleapis.com/auth/webmasters.readonly"]
 FIRST_WEEK = date(2026, 10, 12)   # content_index_weekly 첫 측정 주 — 이보다 앞은 소급하지 않는다
@@ -94,9 +102,9 @@ def keyword_for(article):
 
 
 def blog_posts(page_html):
-    """블로그탭 결과 HTML → [(블로그ID, logNo)] 중복 없이 나온 순서대로."""
+    """블로그탭 결과 HTML → [(블로그ID, logNo)] 중복 없이 나온 순서대로. 모바일 탭은 m.blog.naver.com 링크다."""
     seen = []
-    for m in re.finditer(r"blog\.naver\.com/([A-Za-z0-9_\-]+)/(\d{6,})", page_html):
+    for m in re.finditer(r"(?:m\.)?blog\.naver\.com/([A-Za-z0-9_\-]+)/(\d{6,})", page_html):
         k = (m.group(1), m.group(2))
         if k not in seen:
             seen.append(k)
@@ -150,7 +158,9 @@ def verdicts(row):
     out = []
     if row.get("naver_measured"):
         r = row.get("naver_blog_rank")
-        if r is None or r > 30:
+        if r is None and row.get("naver_title_found") is False:
+            out.append(V_MISSING)      # 글을 고쳐도 소용없다 — 노출 자체가 빠졌다
+        elif r is None or r > 30:
             out.append(V_REFRESH)
         elif 4 <= r <= 15:
             out.append(V_BOOST)
@@ -242,7 +252,7 @@ def compose(week, rows, prev, labels):
         conv.update(r.get("conv_events") or {})
     L.append("③ 전환(글 착지 세션 기준): " + " · ".join(f"{CONV_LABEL[k]} {conv.get(k, 0)}" for k in CONV_EVENTS))
     L.append("")
-    for v in (V_REFRESH, V_BOOST, V_SNIPPET):
+    for v in (V_MISSING, V_REFRESH, V_BOOST, V_SNIPPET):
         items = by_v.get(v) or []
         L.append(f"■ {v} {len(items)}편")
         for r in items[:6]:
@@ -309,19 +319,47 @@ def fetch_prev(env, week_start):
 
 
 def http_get(u):
-    r = requests.get(u, headers=UA, timeout=20)
+    r = requests.get(u, headers=UA_M if u.startswith("https://m.") else UA, timeout=20)
     r.raise_for_status()
     return r.text
 
 
-def naver_measure(keyword, log_no, get=http_get, sleep=time.sleep):
-    blog = get("https://search.naver.com/search.naver?ssc=tab.blog.all&query=" + urllib.parse.quote(keyword))
+def _is_403(exc):
+    resp = getattr(exc, "response", None)
+    return resp is not None and resp.status_code == 403
+
+
+def blog_tab(query, get=http_get, sleep=time.sleep):
+    """블로그탭 → [(블로그ID, logNo)]. PC 탭이 403 이면 모바일 탭(2026-11-26 GFS46 실측 — PC 403 · 모바일 200).
+    🔴 글이 0개면 올린다 — 검색 결과 구조가 바뀌면 「30위 밖」으로 조용히 찍히지 않고 errors.naver 로 남는다(IX2)."""
+    try:
+        page = get(NAVER_BLOG_PC + urllib.parse.quote(query))
+    except Exception as e:
+        if not _is_403(e):
+            raise
+        sleep(NAVER_GAP)
+        page = get(NAVER_BLOG_M + urllib.parse.quote(query))
     sleep(NAVER_GAP)
-    rank, n, matched = our_rank(blog_posts(blog), log_no)
+    posts = blog_posts(page)
+    if not posts:
+        raise RuntimeError("블로그탭 글 0개 — 검색 결과 구조 변경 의심")
+    return posts
+
+
+def naver_measure(keyword, log_no, get=http_get, sleep=time.sleep, title=None):
+    """title(naver_title)을 주면, 검색어로 30위 안에 없을 때 제목 그대로 한 번 더 찾아 「검색 누락」을 가른다."""
+    rank, n, matched = our_rank(blog_tab(keyword, get, sleep), log_no)
+    out = {"naver_blog_rank": rank, "naver_blog_n": n, "naver_post_matched": matched}
+    if rank is None and title and title.strip() != keyword.strip():
+        try:
+            posts = blog_tab(title.strip(), get, sleep)
+            out["naver_title_found"] = any(b == OURS and (not log_no or no == log_no) for b, no in posts)
+        except Exception:
+            pass   # 제목 검색 실패는 판정만 못 할 뿐 — 순위 측정은 살린다
     integ = html_lib.unescape(get("https://search.naver.com/search.naver?query=" + urllib.parse.quote(keyword)))
     sleep(NAVER_GAP)
-    return {"naver_blog_rank": rank, "naver_blog_n": n, "naver_post_matched": matched,
-            "naver_integ_blog": OURS in integ, "naver_integ_main": SITE_HOST in integ}
+    out.update({"naver_integ_blog": OURS in integ, "naver_integ_main": SITE_HOST in integ})
+    return out
 
 
 def _svc(ros, api, ver, scopes):
@@ -420,7 +458,7 @@ def measure(env, ros, week, today, only=None, log=print, naver=naver_measure, ba
         row["keyword"], row["keyword_source"] = kw, src
         if only != "main" and a.get("is_naver_published") and kw:
             try:
-                row.update(naver(kw, log_nos.get(a["id"])))
+                row.update(naver(kw, log_nos.get(a["id"]), title=a.get("naver_title")))
                 row["naver_measured"] = True
             except Exception as e:
                 row["errors"]["naver"] = f"{type(e).__name__}: {str(e)[:120]}"
@@ -436,7 +474,8 @@ def measure(env, ros, week, today, only=None, log=print, naver=naver_measure, ba
                             "conv_events": {k: (x.get("conv") or {}).get(k, 0) for k in CONV_EVENTS}})
         row["verdicts"] = verdicts(row)
         rows.append(row)
-        nr = (row["naver_blog_rank"] or "밖") if row.get("naver_measured") else "-"
+        nr = (row["naver_blog_rank"] or ("밖·제목검색에도 없음" if row.get("naver_title_found") is False else "밖")) \
+            if row.get("naver_measured") else "-"
         log(f"{a['slug'][:48]:<48} 「{kw}」({src}) 블로그탭 {nr} "
             f"· GSC {row.get('gsc_impressions', '-')}/{row.get('gsc_clicks', '-')} · 세션 {row.get('ga_sessions', '-')} "
             f"· {', '.join(row['verdicts']) or '—'}")

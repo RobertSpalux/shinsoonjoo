@@ -31,7 +31,7 @@ export interface IndexLine {
   cells: (IndexRow | null)[];
 }
 
-export const VERDICT_ORDER = ["갱신 대상", "보강 대상", "제목·설명 개선 대상"] as const;
+export const VERDICT_ORDER = ["검색 누락", "갱신 대상", "보강 대상", "제목·설명 개선 대상"] as const;
 
 /** 순위 변화 — 숫자가 작을수록 좋다. 측정 실패·미측정 주는 비교하지 않는다. */
 export function rankArrow(cur: number | null | undefined, prev: number | null | undefined): string {
