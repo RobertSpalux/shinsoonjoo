@@ -39,14 +39,16 @@ try {
 } catch {
   parts.push("## ArticleScrollDepth\n");
 }
-const actual = parts.join("\n\n") + "\n";
+// 경력 연차는 getCareer() 동적값이라 해가 지나면 바뀐다 — 자리표시자로 바꿔 비교한다(다른 숫자가 박히면 그대로 diff).
+const { getCareer } = await import("./brand");
+const actual = (parts.join("\n\n") + "\n").replaceAll(`${getCareer().years}년 현장`, "{years}년 현장");
 
 if (process.argv.includes("--write")) {
   writeFileSync(goldenPath, actual, "utf8");
   console.log("golden written:", goldenPath);
 } else {
   if (!existsSync(goldenPath)) throw new Error("골든 없음");
-  const golden = readFileSync(goldenPath, "utf8");
+  const golden = readFileSync(goldenPath, "utf8").replace(/\r\n/g, "\n"); // Windows 체크아웃은 CRLF
   if (golden !== actual) {
     const g = golden.split("\n");
     const a = actual.split("\n");
