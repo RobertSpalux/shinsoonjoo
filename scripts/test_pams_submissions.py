@@ -93,6 +93,76 @@ class Pending(unittest.TestCase):
         self.assertLess(i, src.index("review_lock.stamp(env, state"), "행을 먼저 만들어야 같은 바퀴에 원고해시가 기록된다")
 
 
+SAVE_URL = "https://pams.kr/fc/gumsocheck/jumgumpyosave.jsp?nowdt=0&srcgbn=0&seq="
+# 2026-12-08 감시기 실제 기록 — 57호(11:51 저장, seq 727861) 칸에 58호(12:23 저장, 727979)의 흔적이 붙었다
+TWO = {
+    "1208_57호_네이버": {"게시명": "표적항암", "접수": {
+        "시각": "2026-12-08T12:23:25+09:00", "진행사항": "심사중", "신청일시": "2026-12-08 11:52",
+        "사람조작": f"2026-12-08T12:23:19+09:00 | alert | 정상적으로 저장되었습니다. | {SAVE_URL}727979 | 키트 1208_58호_네이버"}},
+    "1208_58호_네이버": {"게시명": "납입유예", "접수": {
+        "시각": "2026-12-08T12:23:23+09:00", "seq": "727979", "진행사항": "심사중", "신청일시": "2026-12-08 12:23"}},
+}
+PAIRS = [{"seq": "727861", "키트": "1208_57호_네이버", "시각": "2026-12-08T11:51:53+09:00"},
+         {"seq": "727979", "키트": "1208_58호_네이버", "시각": "2026-12-08T12:23:19+09:00"}]
+SLUGS5758 = {57: "targeted", 58: "grace"}
+NOW5758 = datetime(2026, 12, 8, 12, 29, tzinfo=kit.KST)
+
+
+class BackToBack(unittest.TestCase):
+    """SEQ1 — 두 건을 연달아 제출해도 각 건은 자기 seq 만 쓴다."""
+
+    def got(self, apply_map, pairs=None, log=lambda m: None):
+        return {p["slug"]: p["seq"] for p in ps.pending(apply_map, [], SLUGS5758, NOW5758, pairs=pairs, log=log)}
+
+    def test_each_gets_own_seq(self):
+        self.assertEqual(self.got(TWO, PAIRS), {"targeted": "727861", "grace": "727979"})
+
+    def test_without_pairs_borrowed_seq_is_dropped_and_logged(self):
+        said = []
+        self.assertEqual(self.got(TWO, log=said.append), {"grace": "727979"})
+        self.assertIn("1208_57호_네이버", said[0])
+
+    def test_trace_without_mark_owned_by_another_entry(self):
+        """표식이 잘려 나가도, 다른 칸·제출짝이 가진 seq 는 가져오지 않는다."""
+        j = dict(TWO["1208_57호_네이버"]["접수"], 사람조작=f"x | alert | 저장 | {SAVE_URL}727979")
+        cut = {**TWO, "1208_57호_네이버": {"접수": j}}
+        self.assertNotIn("targeted", self.got(cut))
+        self.assertNotIn("targeted", self.got({"1208_57호_네이버": {"접수": j}}, PAIRS[1:]))
+
+    def test_sync_two_alerts_have_own_seq(self):
+        """sync 전체 — 가짜 서버·DB·텔레그램(PAMS·네트워크 접속 없음)."""
+        import contextlib, json as js, tempfile
+        from unittest import mock
+        import publish_approved as pa
+        sent, posted = [], []
+
+        def fake_post(srv, env, path, body):
+            posted.append(body)
+            return {"review": {"id": body["articleId"]}}
+
+        class Clock(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return NOW5758
+
+        with tempfile.TemporaryDirectory() as d:
+            paths = {}
+            for name, data in (("apply", TWO), ("pairs", {"짝": PAIRS})):
+                paths[name] = os.path.join(d, name + ".json")
+                with open(paths[name], "w", encoding="utf-8") as f:
+                    js.dump(data, f, ensure_ascii=False)
+            with mock.patch.object(ps, "datetime", Clock), mock.patch.object(ps, "fetch_reviews", lambda env: []), \
+                    mock.patch.object(ps, "issue_slugs", lambda: SLUGS5758), mock.patch.object(pa, "admin_post", fake_post), \
+                    mock.patch.object(kit, "fetch_article", lambda env, slug: {"id": slug, "title": slug}):
+                ps.sync({}, {}, sent.append, log=lambda m: None, apply_path=paths["apply"], pairs_path=paths["pairs"],
+                        unmatched_path=os.path.join(d, "none.json"), server_factory=contextlib.nullcontext)
+        self.assertEqual(len(sent), 2)
+        for msg, seq, other in zip(sent, ("727861", "727979"), ("727979", "727861")):
+            self.assertIn(f"seq {seq}", msg)
+            self.assertNotIn(other, msg)
+        self.assertEqual([b["articleId"] for b in posted], ["targeted", "grace"])
+
+
 TITLE32 = "연금보험 수령액, 어떻게 정해지나요? 종신형 확정기간형과 공시이율 기준"
 # 2026-11-04 감시기 실제 기록 모양(게시명은 공백·문장부호가 떨어져 있다)
 ROW32 = {"게시명": "연금보험수령액어떻게정해지나요종신형확정기간형과공시이율기준", "진행사항": "반송",
@@ -152,7 +222,9 @@ class Unmatched(unittest.TestCase):
         import tempfile, json as js
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "u.json")
-            js.dump({"행": [ROW32]}, open(path, "w", encoding="utf-8"), ensure_ascii=False)
+            # unmatched_todo 는 실행 시각 기준으로 14일을 센다 — 고정 날짜를 쓰면 시간이 지나 깨진다
+            fresh = dict(ROW32, 신청일시=datetime.now(kit.KST).strftime("%Y-%m-%d %H:%M"))
+            js.dump({"행": [fresh]}, open(path, "w", encoding="utf-8"), ensure_ascii=False)
             sent, state = [], {}
             for _ in range(3):   # 바퀴가 여러 번 돌아도 같은 건은 한 번만
                 ps.unmatched_todo({}, state, sent.append, lambda m: None, path=path, reviews=[], articles=[OTHER], kits=[])

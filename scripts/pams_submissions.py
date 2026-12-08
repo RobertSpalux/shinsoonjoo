@@ -32,6 +32,7 @@ import pams_kit as kit
 
 APPLY_JSON = r"D:\robert-os\finance\state\pams_apply_대기.json"
 UNMATCHED_JSON = r"D:\robert-os\finance\state\pams_짝없음.json"
+PAIRS_JSON = r"D:\robert-os\finance\state\pams_제출짝.json"   # 저장 alert 의 seq ↔ 그 탭의 키트
 KIT_HEAD_RX = re.compile(r"^\[PAMS 접수 문자열\].*·\s*(본진|네이버)\s*·\s*([a-z0-9][a-z0-9-]*)\s*$")
 KIT_TITLE_RX = re.compile(r"^게시명:\s*(.+?)\s*$", re.M)
 CHANNELS = {"본진": "main", "네이버": "naver"}
@@ -47,20 +48,42 @@ def key_slug(mid, issue_slugs):
         return issue_slugs.get(int(m.group(1)))
     return mid if SLUG_RX.match(mid) else None
 SEQ_RX = re.compile(r"seq=(\d+)")
+TRACE_KIT_RX = re.compile(r"\| 키트 (\S+)\s*$")
 ACTIVE = ("submitted", "under_review", "approved")
 
 
-def entry_seq(e):
+def entry_seq(key, e, apply_map=None, pairs=None):
+    """접수 기록 한 칸의 PAMS seq. 순서: 목록에서 읽은 seq → 제출짝(그 키트의 마지막 저장) → 사람조작 흔적.
+
+    「사람조작」은 감시기가 **채운 뒤의 마지막 저장 흔적**을 키트 구분 없이 붙인 것이라 다음 건의 seq 일 수 있다
+    (2026-12-08: 57호 칸에 58호 저장 727979). 주인이 다른 키트면 쓰지 않는다 — 틀린 번호보다 없는 편이 낫다.
+    """
     j = e.get("접수") or {}
     if j.get("seq"):
         return str(j["seq"])
-    m = SEQ_RX.search(j.get("사람조작") or "")
-    return m.group(1) if m else None
+    mine = [p for p in (pairs or []) if p.get("키트") == key and p.get("seq")]
+    if mine:
+        return str(max(mine, key=lambda p: p.get("시각") or "")["seq"])
+    trace = j.get("사람조작") or ""
+    m = SEQ_RX.search(trace)
+    if not m:
+        return None
+    seq = m.group(1)
+    mark = TRACE_KIT_RX.search(trace)
+    # 감시기가 흔적을 160자에서 자르므로 표식은 앞부분만 남을 수 있다(10/21 slug 키)
+    if mark and not key.startswith(mark.group(1)):
+        return None
+    # 표식이 잘려 나갔거나 없는 흔적 — 같은 seq 의 주인이 따로 있으면 남의 것이다
+    if any(str(p.get("seq")) == seq and p.get("키트") and p["키트"] != key for p in (pairs or [])):
+        return None
+    if any(k != key and str(((v or {}).get("접수") or {}).get("seq")) == seq for k, v in (apply_map or {}).items()):
+        return None
+    return seq
 
 
-def pending(apply_map, reviews, issue_slugs, now, days=3):
+def pending(apply_map, reviews, issue_slugs, now, days=3, pairs=None, log=lambda m: None):
     """순수: 만들 행 목록 → [{slug, channel, seq, 신청일시, 게시명, 시각}].
-    reviews: [{slug, channel, status, notes}] · issue_slugs: {호수(int): slug}."""
+    reviews: [{slug, channel, status, notes}] · issue_slugs: {호수(int): slug} · pairs: 제출짝 「짝」 목록."""
     out = []
     for key, e in (apply_map or {}).items():
         m = KEY_RX.match(key)
@@ -68,8 +91,7 @@ def pending(apply_map, reviews, issue_slugs, now, days=3):
         if not m or j.get("진행사항") != "심사중":
             continue
         slug, ch = key_slug(m.group(1), issue_slugs), CHANNELS[m.group(2)]
-        seq = entry_seq(e)
-        if not slug or not seq:
+        if not slug:
             continue
         try:
             at = datetime.fromisoformat(j.get("시각") or "")
@@ -80,7 +102,14 @@ def pending(apply_map, reviews, issue_slugs, now, days=3):
         if now - at > timedelta(days=days):
             continue
         rows = [r for r in reviews if r.get("slug") == slug and r.get("channel") == ch]
-        if any(r.get("status") in ACTIVE for r in rows) or any(f"seq {seq}" in (r.get("notes") or "") for r in rows):
+        if any(r.get("status") in ACTIVE for r in rows):
+            continue
+        seq = entry_seq(key, e, apply_map, pairs)
+        if not seq:
+            if j.get("사람조작"):
+                log(f"접수 행 보류 — {key}: 저장 흔적이 다른 키트 것이라 seq 를 정하지 못함(짝없음 경로가 본다)")
+            continue
+        if any(f"seq {seq}" in (r.get("notes") or "") for r in rows):
             continue
         out.append({"slug": slug, "channel": ch, "seq": seq, "신청일시": j.get("신청일시") or "",
                     "게시명": (e.get("게시명") or "").strip(), "시각": j.get("시각") or ""})
@@ -213,12 +242,25 @@ def unmatched_todo(env, state, notify, log, path=UNMATCHED_JSON, reviews=None, a
     return todo
 
 
-def sync(env, state, notify, log=print, apply_path=APPLY_JSON, server_factory=None, unmatched_path=UNMATCHED_JSON):
+def load_pairs(path, log):
+    """제출짝 「짝」 목록. 없거나 깨졌으면 빈 목록 — 행 만들기는 멈추지 않는다."""
+    if not os.path.exists(path):
+        return []
+    try:
+        return json.load(open(path, encoding="utf-8")).get("짝") or []
+    except (OSError, ValueError, AttributeError) as e:
+        log(f"제출짝 기록을 못 읽음: {e}")
+        return []
+
+
+def sync(env, state, notify, log=print, apply_path=APPLY_JSON, server_factory=None, unmatched_path=UNMATCHED_JSON,
+         pairs_path=PAIRS_JSON):
     """pams_auto 한 바퀴에서 부른다. 만든 행 [(slug, channel, id)]."""
     todo = []
     if os.path.exists(apply_path):
         apply_map = json.load(open(apply_path, encoding="utf-8"))
-        todo = pending(apply_map, fetch_reviews(env), issue_slugs(), datetime.now(kit.KST))
+        todo = pending(apply_map, fetch_reviews(env), issue_slugs(), datetime.now(kit.KST),
+                       pairs=load_pairs(pairs_path, log), log=log)
         log(f"접수 행 점검: 접수 기록 {len(apply_map)}건 · 만들 행 {len(todo)}건")
     extra = unmatched_todo(env, state, notify, log, path=unmatched_path)
     have = {p["seq"] for p in todo}
