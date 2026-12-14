@@ -45,7 +45,10 @@
     "cancer-diagnosis-benefit-timing-period-duplicate": "암보험 진단비",
     "targeted-anticancer-silson-generation-claim": "표적항암 실비",
     "premium-deferral-birth-childcare-flood-period": "보험료 납입유예",
-    "whole-life-reduced-paid-up-check-coverage-cut": "종신보험 감액완납"
+    "whole-life-reduced-paid-up-check-coverage-cut": "종신보험 감액완납",
+    "whole-life-beneficiary-designation-check": "종신보험 수익자 지정",
+    "ltc-grade-insurance-benefit-riders": "장기요양등급 보험",
+    "silson-inpatient-outpatient-recognition": "실비 통원 입원 차이"
   },
   "plan": [
     {"no": 1, "keyword": "건강검진 재검 고지", "title": "건강검진 재검 고지, 재검 결과가 정상이면 보험 가입 때 알려야 하나요"},

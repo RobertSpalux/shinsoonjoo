@@ -53,5 +53,8 @@
   "cancer-diagnosis-benefit-timing-period-duplicate": 56,
   "targeted-anticancer-silson-generation-claim": 57,
   "premium-deferral-birth-childcare-flood-period": 58,
-  "whole-life-reduced-paid-up-check-coverage-cut": 59
+  "whole-life-reduced-paid-up-check-coverage-cut": 59,
+  "whole-life-beneficiary-designation-check": 60,
+  "ltc-grade-insurance-benefit-riders": 61,
+  "silson-inpatient-outpatient-recognition": 62
 }
