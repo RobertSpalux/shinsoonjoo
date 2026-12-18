@@ -254,6 +254,11 @@ def build_corpus(docs, k=SHINGLE):
 
 SOURCE_HEAD = re.compile(r"^출처$")
 SOURCE_LINE = re.compile(r"^(?:>\s*)?출처\s*[:：]")   # 한 줄 출처(「출처: 기관, 「자료명」, 연도, 발표일」) — SUP1
+# PAMS 반송 보완에서 심의 담당자가 지정한 원문 줄 — 글자를 바꾸지 않고 같은 소재 글마다 그대로 쓴다.
+#   54호 네이버 보완(PAMS 725097, #173): 중도인출 수수료·해약환급금 감소 안내.
+PAMS_SUPPLEMENT_LINES = (
+    "중도인출 기능 이용 시 수수료가 발생될 수 있으며, 보험금 및 해약환급금이 감소하고 계약이 조기에 해지될 수 있습니다.",
+)
 
 
 def canonical_lines(text):
@@ -270,6 +275,9 @@ def canonical_lines(text):
     #   2026-11-14 GF46: 40호 본진판이 네이버판과 이 한 줄(1.0)로 겹침 반려 — 세금 글마다 같아야 하는 문장이다.
     _, _, tax_tail = preflight.parse_tax_benefit()
     out += [ln for ln in rows if ln.rstrip(".").endswith(tax_tail)]
+    # ⑥ PAMS 보완 지정 원문 줄(심의 담당자가 글자 그대로 넣으라고 한 줄) — 같은 소재 글마다 같아야 한다.
+    #   2026-12-18 SLOT3: 연금저축 중도인출 본진판이 네이버판(2026-12-3090)과 이 한 줄(1.0)로 겹침 실패.
+    out += [ln for ln in rows if ln in PAMS_SUPPLEMENT_LINES]
     for i, ln in enumerate(rows):
         if SOURCE_HEAD.match(ln):
             out += [r for r in rows[i + 1:] if r]
