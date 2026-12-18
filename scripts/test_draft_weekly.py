@@ -220,6 +220,17 @@ class OverlapTest(unittest.TestCase):
         self.assertEqual(dw.overlap(new, c, exempt=dw.canonical_lines(new)), [])
         self.assertNotIn("새 글 본문입니다.", dw.canonical_lines(new))
 
+    def test_pams_supplement_line_not_overlap(self):
+        """SLOT3 — PAMS 54호 보완 원문 「중도인출 기능 이용 시 …」 는 중도인출 글마다 같은 줄이다. 한 글자라도 다르면 면제 안 함."""
+        line = dw.PAMS_SUPPLEMENT_LINES[0]
+        c = dw.build_corpus([("DB t naver", "앞 글 본문입니다.\n" + line)])
+        new = "새 글 본문입니다.\n\n" + line
+        self.assertTrue(dw.overlap(new, c))
+        self.assertEqual(dw.overlap(new, c, exempt=dw.canonical_lines(new)), [])
+        self.assertNotIn("새 글 본문입니다.", dw.canonical_lines(new))
+        bent = "새 글 본문입니다.\n\n" + line.replace("감소하고", "줄어들고")
+        self.assertNotIn(bent.split("\n\n")[1], dw.canonical_lines(bent))
+
     def test_body_copy_still_blocks_with_canonical_exempt(self):
         c = dw.build_corpus([("DB x naver", self.PUBLISHED)])
         new = "부담보 기간이 끝났는데도 해제 신청을 하지 않아 그대로 남아 있는 경우가 있습니다.\n\n출처\n1. 가, 나, 2026, 2026.1.1"
