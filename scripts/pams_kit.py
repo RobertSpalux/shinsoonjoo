@@ -172,6 +172,8 @@ KIT_INPUTS = (
     os.path.join("src", "lib", "brand.ts"),
     os.path.join("configs", "sources.json"),
     os.path.join("scripts", "pams_kit.py"),
+    # 본진 캡처기 — 바뀌면 캡처 PDF 가 달라진다(PAMS2: 접힌 FAQ 펼침). 본진 키트만 이 검사를 쓴다(pams_auto.needs_main_kit).
+    os.path.join("scripts", "pams-print.mjs"),
 )
 
 

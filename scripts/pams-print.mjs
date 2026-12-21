@@ -9,6 +9,9 @@
  * - 브라우저 인쇄와 같은 경로(page.pdf = print 미디어)라 MandatoryNotice·조언 블록의
  *   @media print 색 반전이 그대로 적용된다(WORKFLOW 5-3).
  * - 스크롤 리빌(whileInView) 요소가 투명한 채 찍히지 않도록 끝까지 한 번 내려 본 뒤 인쇄한다.
+ * - 접힌 <details>(자주 묻는 질문 아코디언)는 전부 펼친 뒤 인쇄한다. 접힌 채 찍으면 답변이 PDF 에
+ *   빠진다 — 47·59호 본진 반송(2026-12-21, 「자주묻는질문 하단에 질문만 있고 답변이 캡처되어있지 않습니다」).
+ *   펼친 뒤 닫힌 details 가 남아 있으면 PDF 를 만들지 않고 종료코드 5.
  * - 워터마크·배너는 넣지 않는다 — 캡처가 게시본과 달라진다.
  * - 페이지가 「컴플라이언스 검사 미통과」 화면이면 PDF 를 만들지 않고 종료코드 3.
  */
@@ -51,6 +54,19 @@ try {
     await document.fonts.ready;
   });
   await new Promise((r) => setTimeout(r, 800));
+
+  // 접힌 아코디언(FAQ)을 전부 펼친다 — 심의자가 답변까지 볼 수 있어야 한다.
+  const opened = await page.evaluate(() => {
+    const all = Array.from(document.querySelectorAll("details"));
+    all.forEach((d) => { d.open = true; });
+    return { total: all.length, closed: all.filter((d) => !d.open).length };
+  });
+  if (opened.closed > 0) {
+    console.error(`접힌 details ${opened.closed}/${opened.total}개가 펼쳐지지 않았다 — PDF 를 만들지 않는다`);
+    process.exit(5);
+  }
+  if (opened.total) console.log(`details ${opened.total}개 펼침`);
+  await new Promise((r) => setTimeout(r, 300));
 
   await page.pdf({
     path: out,
