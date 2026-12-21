@@ -467,6 +467,60 @@ def check_source_titles(article):
                 " / ".join(fails) + "  → 원문 제목 확인 후 configs/sources.json에 등록하거나 본문을 원문 제목으로 고칠 것")
 
 
+# ── 인용 문단 아래 출처 줄 (PAMS2, 2026-12-21) ─────────────────────────
+# 59호 본진 반송(PAMS, 담당 홍선영): 「증빙자료 인용시 출처정보는 인용문단 하단에 기재해주세요.
+#   (참고로 약관 등 기초서류 인용은 증빙 및 출처기재 대상이 아닙니다)」 — 글 끝 출처 목록만으로는 부족하다.
+# 형식은 심의자가 적어 준 그대로: [출처 : 기관, 자료명, YYYY.MM.DD.]
+INLINE_SOURCE = re.compile(r"^\s*\[출처\s*:\s*(.+?)\]\s*$")
+_DATE = re.compile(r"((?:19|20)\d{2})\.\s*(\d{1,2})\.\s*(\d{1,2})")
+# 기초서류(약관·사업방법서)와 법령 — 인용해도 출처 줄 대상이 아니다(심의자 비고 원문).
+BASIC_DOC = re.compile(r"^국가법령정보센터|표준약관|표준사업방법서|시행세칙")
+
+
+def _dates(text):
+    return {(int(y), int(m), int(d)) for y, m, d in _DATE.findall(text or "")}
+
+
+def missing_inline_sources(md):
+    """본진 원고 → 인용 문단 아래 출처 줄이 하나도 없는 글 끝 출처 항목(순수 함수).
+    글 끝 「출처」 아래 번호 항목 중 기초서류·법령이 아닌 것마다, 본문에 같은 발표일을 적은
+    「[출처 : …]」 줄이 1개 이상 있어야 한다. 자료명이 아니라 날짜로 짝을 짓는다 — 심의자가 지정한
+    자료명이 대장 자료명과 다를 수 있다(59호 유동화 보도자료)."""
+    lines = (md or "").split("\n")
+    heads = [i for i, ln in enumerate(lines) if ln.strip() == "출처"]
+    if not heads:
+        return []
+    body, refs = lines[:heads[-1]], lines[heads[-1] + 1:]
+    inline = set()
+    for ln in body:
+        m = INLINE_SOURCE.match(ln)
+        if m:
+            inline |= _dates(m.group(1))
+    out = []
+    for ln in refs:
+        m = re.match(r"^\s*\d+\.\s*(.+)$", ln)
+        if not m:
+            continue
+        ref = m.group(1).strip()
+        if BASIC_DOC.search(ref):
+            continue
+        ds = _dates(ref)
+        if ds and not (ds & inline):
+            out.append(ref)
+    return out
+
+
+def check_inline_sources(article):
+    """본진(미접수) 원고에만 — 네이버 트랙은 글 끝 목록으로 승인돼 왔다(59호 네이버 7525 등)."""
+    if "main" in (frozen_channels(article) | DORMANT_CHANNELS):
+        return True, "해당 없음 — 본진 접수·승인됨"
+    miss = missing_inline_sources(article.get("main_website_markdown") or "")
+    if not miss:
+        return True, "통과 — 증빙 인용 문단 아래 [출처 : …] 줄 확인(기초서류·법령 제외)"
+    return False, ("인용 문단 아래 출처 줄 없음 — " + " / ".join(f"「{r[:60]}」" for r in miss)
+                   + "  → 그 자료를 인용한 문단 바로 아래에 [출처 : 기관, 자료명, YYYY.MM.DD.] 한 줄")
+
+
 def source_url_problem(raw_url, ledger_urls):
     """raw_source_url 이 대장(sources.json source_url) 중 하나와 완전 일치하는지(순수 함수).
     일치하면 None, 아니면 사유. 값이 없는 글(출처 없는 글)은 대상이 아니다.
@@ -1018,6 +1072,7 @@ def main():
         ("실손 자기부담금", *check_actual_loss_notice(article)),
         ("출처 4요소", *check_sources(article)),
         ("출처 자료명", *check_source_titles(article)),
+        ("인용 출처 줄", *check_inline_sources(article)),
         ("출처 URL", *check_source_url(article)),
         ("제목 각도", *check_title_variation(article)),
         ("네이버 형식", *check_naver_format(article)),

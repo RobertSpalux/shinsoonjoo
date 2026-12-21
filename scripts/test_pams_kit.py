@@ -301,6 +301,14 @@ class KitFreshness(unittest.TestCase):
             os.utime(os.path.join(root, kit.KIT_INPUTS[i]), (3000, 3000))
             self.assertTrue(kit.kit_is_stale(z, root))
 
+    def test_older_than_print_script_is_stale(self):
+        # PAMS2: 캡처기(pams-print.mjs)가 바뀌면 본진 키트 PDF 도 다시 찍는다(접힌 FAQ 펼침)
+        root, z = self._setup()
+        os.utime(z, (2000, 2000))
+        i = list(kit.KIT_INPUTS).index(os.path.join("scripts", "pams-print.mjs"))
+        os.utime(os.path.join(root, kit.KIT_INPUTS[i]), (3000, 3000))
+        self.assertTrue(kit.kit_is_stale(z, root))
+
     def test_missing_zip_is_stale(self):
         root, z = self._setup()
         self.assertTrue(kit.kit_is_stale(os.path.join(root, "none.zip"), root))

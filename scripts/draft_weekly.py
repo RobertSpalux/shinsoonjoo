@@ -253,7 +253,9 @@ def build_corpus(docs, k=SHINGLE):
 
 
 SOURCE_HEAD = re.compile(r"^출처$")
-SOURCE_LINE = re.compile(r"^(?:>\s*)?출처\s*[:：]")   # 한 줄 출처(「출처: 기관, 「자료명」, 연도, 발표일」) — SUP1
+# 한 줄 출처(「출처: 기관, 「자료명」, 연도, 발표일」) — SUP1
+#   + 인용 문단 바로 아래 「[출처 : 기관, 자료명, YYYY.MM.DD.]」 — PAMS2(47·59호 본진 반송 2026-12-21, 심의자 지정 형식)
+SOURCE_LINE = re.compile(r"^(?:>\s*)?\[?출처\s*[:：]")
 # PAMS 반송 보완에서 심의 담당자가 지정한 원문 줄 — 글자를 바꾸지 않고 같은 소재 글마다 그대로 쓴다.
 #   54호 네이버 보완(PAMS 725097, #173): 중도인출 수수료·해약환급금 감소 안내.
 PAMS_SUPPLEMENT_LINES = (
