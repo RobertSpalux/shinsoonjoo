@@ -59,5 +59,25 @@ class FinanceGate(unittest.TestCase):
         self.assertIn("연금 목적 왜곡", d)
 
 
+class NaverOverlap(unittest.TestCase):
+    """GFS63d(2026-12-24) — 운전자보험 유의문구(brand.ts CONDITIONAL_NOTICES.driver)는 네이버·본진에 글자 그대로
+    같아야 하는 줄이라 겹침에서 빠져야 한다. 장부(draft_topics notices)에 없어서 1.0 겹침으로 막혔다."""
+    DRIVER = "12대 중과실 중 무면허, 음주운전 및 뺑소니 사고는 보장에서 제외됩니다."
+
+    def test_driver_notice_in_ledger(self):
+        self.assertIn(self.DRIVER, CFG["notices"]["driver"])
+
+    def test_driver_notice_not_overlap(self):
+        naver = "운전자보험 담보는 지급 사유를 약관에서 먼저 봅니다.\n\n" + self.DRIVER
+        main = "본진판은 다른 문장으로 형사 절차의 단계를 따라갑니다.\n\n" + self.DRIVER
+        hits, _, _ = mf.overlap_with_naver(main, naver)
+        self.assertEqual(hits, [])
+
+    def test_copied_sentence_still_caught(self):
+        same = "변호사선임비용은 검사가 공소를 제기한 경우에 실제로 부담한 비용을 지급한다고 적혀 있습니다."
+        hits, _, _ = mf.overlap_with_naver(same + "\n\n" + self.DRIVER, same + "\n\n" + self.DRIVER)
+        self.assertEqual([h["sentence"] for h in hits], [same])
+
+
 if __name__ == "__main__":
     unittest.main()
