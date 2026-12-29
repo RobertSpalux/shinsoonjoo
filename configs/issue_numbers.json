@@ -56,5 +56,6 @@
   "whole-life-reduced-paid-up-check-coverage-cut": 59,
   "whole-life-beneficiary-designation-check": 60,
   "ltc-grade-insurance-benefit-riders": 61,
-  "silson-inpatient-outpatient-recognition": 62
+  "silson-inpatient-outpatient-recognition": 62,
+  "disclosure-question-period-3month-1year-5year": 63
 }
