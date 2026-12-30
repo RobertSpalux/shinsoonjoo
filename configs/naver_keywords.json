@@ -49,7 +49,8 @@
     "whole-life-beneficiary-designation-check": "종신보험 수익자 지정",
     "ltc-grade-insurance-benefit-riders": "장기요양등급 보험",
     "silson-inpatient-outpatient-recognition": "실비 통원 입원 차이",
-    "disclosure-question-period-3month-1year-5year": "고지의무 기간"
+    "disclosure-question-period-3month-1year-5year": "고지의무 기간",
+    "insurance-withdrawal-15day-30day-3month-cancel": "보험 청약철회"
   },
   "plan": [
     {"no": 1, "keyword": "건강검진 재검 고지", "title": "건강검진 재검 고지, 재검 결과가 정상이면 보험 가입 때 알려야 하나요"},

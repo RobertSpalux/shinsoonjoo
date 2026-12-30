@@ -57,5 +57,6 @@
   "whole-life-beneficiary-designation-check": 60,
   "ltc-grade-insurance-benefit-riders": 61,
   "silson-inpatient-outpatient-recognition": 62,
-  "disclosure-question-period-3month-1year-5year": 63
+  "disclosure-question-period-3month-1year-5year": 63,
+  "insurance-withdrawal-15day-30day-3month-cancel": 64
 }
