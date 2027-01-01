@@ -73,12 +73,39 @@ GOLD = "#a8842c"
 
 W = 800  # 네이버 본문 가로
 
-FONT_DIR = os.environ.get("NAVER_FONT_DIR") or "/usr/share/fonts/opentype/noto"
-
 _FONT_FILES = (
     "NotoSansCJK-Black.ttc", "NotoSansCJK-Bold.ttc", "NotoSansCJK-Medium.ttc",
     "NotoSansCJK-Regular.ttc", "NotoSerifCJK-Bold.ttc", "NotoSerifCJK-SemiBold.ttc",
 )
+_LINUX_FONT_DIR = "/usr/share/fonts/opentype/noto"
+
+
+def font_candidates(env=None):
+    """폰트 폴더 후보, 우선순위 순: NAVER_FONT_DIR → %LOCALAPPDATA%\\SHIN\\fonts → 리눅스 경로."""
+    env = os.environ if env is None else env
+    out = []
+    if env.get("NAVER_FONT_DIR"):
+        out.append(env["NAVER_FONT_DIR"])
+    if env.get("LOCALAPPDATA"):
+        out.append(os.path.join(env["LOCALAPPDATA"], "SHIN", "fonts"))
+    out.append(_LINUX_FONT_DIR)
+    return out
+
+
+def _has_all_fonts(d):
+    return all(os.path.exists(os.path.join(d, n)) for n in _FONT_FILES)
+
+
+def resolve_font_dir(env=None):
+    """6종이 다 있는 첫 후보. 환경변수는 있으면 무조건 우선(오류 시 그대로 보고). 없으면 마지막 후보."""
+    cands = font_candidates(env)
+    for d in cands:
+        if _has_all_fonts(d):
+            return d
+    return cands[0]
+
+
+FONT_DIR = resolve_font_dir()
 
 
 def check_fonts():
@@ -87,7 +114,7 @@ def check_fonts():
     if missing:
         sys.exit(
             f"Noto CJK 6종 필요 — 관제탑 렌더 사용 (FONT_DIR={FONT_DIR}, 없음: {', '.join(missing)}; "
-            "다른 경로면 NAVER_FONT_DIR 지정)"
+            f"후보: {' | '.join(font_candidates())}; 다른 경로면 NAVER_FONT_DIR 지정)"
         )
 
 
